@@ -237,9 +237,11 @@
 			this.player.x = this.clamp(this.player.x, 0, s.width - 32);
 			this.player.y = this.clamp(this.player.y, s.groundY, s.height - 46);
 			this.alien.x = this.clamp(this.alien.x, 0, s.width - 86);
+			var minY = s.groundY + 12, maxY = Math.max(minY, s.height - 60);
 			for (var i = 0; i < this.trees.length; i++) {
 				this.trees[i].x = this.clamp(this.trees[i].x, 0, s.width - 48);
-				this.place(this.trees[i].el, this.trees[i].x, s.height - 60);
+				this.trees[i].y = Math.round(minY + this.trees[i].depth * (maxY - minY));
+				this.place(this.trees[i].el, this.trees[i].x, this.trees[i].y);
 			}
 		},
 

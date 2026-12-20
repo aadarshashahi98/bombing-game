@@ -79,14 +79,17 @@
 
 	/* ------------------------------------------------ solid tree obstacles */
 	Game.spawnTrees = function () {
-		var s = this.state, i, j, x, ok, tries, el, t;
-		var count = 3, margin = 50, safeX = s.width / 2 - 16;
+		var s = this.state, i, j, x, y, ok, tries, el, t;
+		var count = 3, margin = 50, safeX = s.width / 2 - 16, safeY = this.player.y;
+		var minY = s.groundY + 12, maxY = Math.max(minY, s.height - 60);
 		for (i = 0; i < count; i++) {
-			for (tries = 0; tries < 50; tries++) {
+			for (tries = 0; tries < 60; tries++) {
 				x = Math.round(this.rand(margin, Math.max(margin + 1, s.width - margin - 48)));
-				ok = Math.abs(x - safeX) > 90;
+				y = Math.round(this.rand(minY, maxY));
+				// Keep clear of the player's start and of other trees in both axes.
+				ok = !(Math.abs(x - safeX) < 90 && Math.abs(y - safeY) < 70);
 				for (j = 0; j < this.trees.length && ok; j++) {
-					if (Math.abs(x - this.trees[j].x) < 110) ok = false;
+					if (Math.abs(x - this.trees[j].x) < 90 && Math.abs(y - this.trees[j].y) < 55) ok = false;
 				}
 				if (ok) break;
 			}
@@ -97,7 +100,10 @@
 			el.style.backgroundSize = 'contain';
 			el.style.backgroundRepeat = 'no-repeat';
 			el.style.zIndex = '1';
-			t = { el: el, x: x, y: s.height - 60 };
+			t = {
+				el: el, x: x, y: y,
+				depth: maxY > minY ? (y - minY) / (maxY - minY) : 0
+			};
 			this.place(el, t.x, t.y);
 			this.trees.push(t);
 		}
