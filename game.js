@@ -40,6 +40,7 @@
 			high: 0,
 			width: 0,
 			height: 0,
+			scale: 1,
 			groundY: 0,
 			lastTime: 0,
 			shootTimer: 0,
@@ -126,15 +127,22 @@
 				'#start .pick{width:64px;height:80px;border:3px solid #ffffff55;border-radius:8px;cursor:pointer;box-sizing:content-box;}' +
 				'#start .pick.on{border-color:#ffe27a;box-shadow:0 0 12px #ffe27a;}' +
 				'#start .pick i{display:block;width:32px;height:32px;margin:0 auto;background-repeat:no-repeat;}' +
-				'#start .pick b{display:block;font-size:.28em;color:#fff;letter-spacing:0;line-height:1.3;}';
+				'#start .pick b{display:block;font-size:.28em;color:#fff;letter-spacing:0;line-height:1.3;}' +
+				'@media(max-width:520px){#start .pick-row{gap:3px}#start .pick{width:clamp(38px,10vw,64px);height:60px}#start .pick b{font-size:.24em}}';
 			document.head.appendChild(css);
 
 			var d = this.dom.start;
-			d.style.width = '52vw';
-			d.style.marginLeft = '-26vw';
-			d.style.fontSize = '1.6em';
 			d.style.padding = '10px 4px';
+			this.layoutBanner();
 			this.showBanner('start');
+		},
+		layoutBanner: function () {
+			var d = this.dom.start;
+			if (!d) return;
+			var w = Math.max(240, Math.min(this.state.width - 16, 520));
+			d.style.width = w + 'px';
+			d.style.marginLeft = (-w / 2) + 'px';
+			d.style.fontSize = this.state.width < 520 ? '1.1em' : '1.6em';
 		},
 		showBanner: function (mode, won) {
 			var s = this.state, d = this.dom.start, i, picks = '';
@@ -180,6 +188,12 @@
 		/* ------------------------------------------------------------ setup */
 		init: function () {
 			var d = this.dom, self = this;
+			var meta = document.querySelector('meta[name="viewport"]');
+			if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
+			meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+			document.body.style.touchAction = 'none';
+			document.body.style.overscrollBehavior = 'none';
+			document.body.style.userSelect = 'none';
 			d.start = document.getElementById('start');
 			d.player = document.getElementById('player');
 			d.alien = document.getElementById('alien');
@@ -200,9 +214,10 @@
 			d.player.style.zIndex = '2';
 			this.alien.el = d.alien;
 
+			this.resize();
 			this.buildBanner();
 			this.selectCharacter(0);
-			this.resize();
+			this.buildTouch();
 			this.resetWorld();
 
 			document.addEventListener('keydown', function (e) {
@@ -217,6 +232,9 @@
 				if (k === 'enter' && !self.state.running) self.startGame();
 			});
 			document.addEventListener('keyup', function (e) { self.keys[e.key.toLowerCase()] = false; });
+			var clearKeys = function () { for (var k in self.keys) self.keys[k] = false; };
+			window.addEventListener('blur', clearKeys);
+			document.addEventListener('visibilitychange', function () { if (document.hidden) clearKeys(); });
 			window.addEventListener('resize', function () { self.resize(); });
 
 			d.start.addEventListener('click', function (e) {
@@ -235,11 +253,57 @@
 			window.requestAnimationFrame(function (t) { self.loop(t); });
 		},
 
+		/* Touch controls for phones/tablets; keyboard stays available. */
+		buildTouch: function () {
+			var touch = 'ontouchstart' in window ||
+				(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+			if (!touch) return;
+			var self = this, size = Math.round(this.clamp(46 * this.state.scale, 42, 66));
+			var wrap = document.createElement('div');
+			wrap.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:' + (size * 3 + 24) + 'px;z-index:900;pointer-events:none;display:none;';
+
+			var pad = document.createElement('div');
+			pad.style.cssText = 'position:absolute;left:12px;bottom:12px;width:' + (size * 3) + 'px;height:' + (size * 3) + 'px;pointer-events:auto;';
+			function button(label, key, left, top, w, h, fire) {
+				var b = document.createElement('button');
+				b.type = 'button';
+				b.textContent = label;
+				b.style.cssText = 'position:absolute;left:' + left + 'px;top:' + top + 'px;width:' + w + 'px;height:' + h +
+					'px;border:2px solid #ffe27a99;background:#0009;color:#fff;border-radius:10px;' +
+					'font:700 ' + Math.round(size * 0.38) + 'px sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;';
+				var clear = function () { if (key) self.keys[key] = false; };
+				b.addEventListener('pointerdown', function (e) {
+					e.preventDefault();
+					try { if (b.setPointerCapture) b.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers */ }
+					if (fire) self.shoot(); else self.keys[key] = true;
+				});
+				b.addEventListener('pointerup', clear);
+				b.addEventListener('pointercancel', clear);
+				b.addEventListener('lostpointercapture', clear);
+				return b;
+			}
+			pad.appendChild(button('▲', 'arrowup', size, 0, size, size));
+			pad.appendChild(button('◀', 'arrowleft', 0, size, size, size));
+			pad.appendChild(button('▼', 'arrowdown', size, size * 2, size, size));
+			pad.appendChild(button('▶', 'arrowright', size * 2, size, size, size));
+			wrap.appendChild(pad);
+
+			var fs = Math.round(size * 1.7);
+			var fire = button('FIRE', '', 0, 12, fs, fs, true);
+			fire.style.left = 'auto';
+			fire.style.right = '12px';
+			wrap.appendChild(fire);
+			document.body.appendChild(wrap);
+			this.dom.touch = wrap;
+		},
+
 		resize: function () {
 			var s = this.state;
 			s.width = window.innerWidth;
 			s.height = window.innerHeight;
+			s.scale = this.clamp(s.height / 530, 0.6, 2.2);
 			s.groundY = Math.round(s.height * 0.7);
+			this.layoutBanner();
 			this.player.x = this.clamp(this.player.x, 0, s.width - 32);
 			this.player.y = this.clamp(this.player.y, s.groundY, s.height - 46);
 			this.alien.x = this.clamp(this.alien.x, 0, s.width - 86);
@@ -329,7 +393,7 @@
 			var left = !!(k.arrowleft || k.a), right = !!(k.arrowright || k.d);
 			var up = !!(k.arrowup || k.w), down = !!(k.arrowdown || k.s);
 			var dx = (right ? 1 : 0) - (left ? 1 : 0), dy = (down ? 1 : 0) - (up ? 1 : 0);
-			var step = this.CFG.playerSpeed * dt, len, nx, ny, r, j;
+			var step = this.CFG.playerSpeed * s.scale * dt, len, nx, ny, r, j;
 
 			p.moving = !!(dx || dy);
 			nx = p.x;
@@ -386,7 +450,7 @@
 			var a = {
 				el: this.make('arrow up'),
 				x: p.x + 16, y: p.y + 8, py: p.y + 8,
-				vx: 0, vy: -this.CFG.arrowSpeed,
+				vx: 0, vy: -this.CFG.arrowSpeed * s.scale,
 				dead: false
 			};
 			this.place(a.el, a.x - 16, a.y - 5);
@@ -418,7 +482,7 @@
 					this.bombs.splice(i, 1);
 					continue;
 				}
-				b.vy += this.CFG.gravity * dt;
+				b.vy += this.CFG.gravity * this.state.scale * dt;
 				b.y += b.vy * dt;
 				if (b.y >= b.targetY) {
 					/* Surviving a ground blast earns less than shooting it down. */
@@ -440,7 +504,7 @@
 			var el = this.make('explosion');
 			/* Original .explosion has margin-left:-64px, so left=x centres it. */
 			this.place(el, b.x, b.y - 60);
-			el.style.transform = 'scale(0.55)';
+			el.style.transform = 'scale(' + (0.55 * this.state.scale).toFixed(2) + ')';
 			this.explosions.push({ el: el, t: 420 });
 		},
 
@@ -448,11 +512,12 @@
 			var el = this.make('explosion');
 			var top = onGround ? y + 60 : y - 40;
 			this.place(el, x, top);
-			el.style.transform = 'scale(0.65)';
+			var k = this.state.scale;
+			el.style.transform = 'scale(' + (0.65 * k).toFixed(2) + ')';
 			this.explosions.push({ el: el, t: this.CFG.explosionMs });
 
 			/* Tight damage radius, centred on the visible scaled burst. */
-			var blast = { x: x - 45, y: top - 8, w: 90, h: 90 }, i;
+			var blast = { x: x - 45 * k, y: top - 8 * k, w: 90 * k, h: 90 * k }, i;
 			var hitPlayer = this.player.alive && this.overlap(blast, this.playerRect());
 			if (hitPlayer) this.damagePlayer();
 			for (i = 0; i < this.hazards.length; i++) {
@@ -501,6 +566,11 @@
 
 		updateHUD: function () {
 			var d = this.dom, s = this.state, i, op;
+			var touchShow = s.running ? 'block' : 'none';
+			if (d.touch && d.touch._show !== touchShow) {
+				d.touch._show = touchShow;
+				d.touch.style.display = touchShow;
+			}
 			s.zetHp = this.alien.alive ? this.alien.hp : 0;
 			var scoreText = 'SCORE ' + s.score;
 			if (s.lastScoreText !== scoreText) {

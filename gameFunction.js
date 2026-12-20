@@ -26,7 +26,7 @@
 		}
 
 		// ZET movement: left to right, right to left, with a zig-zag bob.
-		a.x += a.dir * (this.CFG.alienSpeed + 18 * (s.wave - 1)) * dt;
+		a.x += a.dir * (this.CFG.alienSpeed + 18 * (s.wave - 1)) * s.scale * dt;
 		if (a.x <= 0) { a.x = 0; a.dir = 1; }
 		if (a.x >= s.width - 86) { a.x = s.width - 86; a.dir = -1; }
 		a.bob += dt * 2.6;
@@ -51,12 +51,12 @@
 		// Random release point near Zet; after release the bomb is affected by
 		// gravity only - it falls straight down with no horizontal movement.
 		var x = this.clamp(a.x + 43 + this.rand(-35, 35), 16, s.width - 16);
-		var depth = Math.min(50, Math.max(0, s.height - s.groundY - 24));
+		var depth = Math.min(50 * s.scale, Math.max(0, s.height - s.groundY - 24));
 		var b = {
 			el: this.make('bomb'),
 			x: x,
-			y: a.y + 90,
-			vy: this.rand(this.CFG.bombSpeedMin, this.CFG.bombSpeedMax) + s.wave * 8,
+			y: a.y + 90 * s.scale,
+			vy: (this.rand(this.CFG.bombSpeedMin, this.CFG.bombSpeedMax) + s.wave * 8) * s.scale,
 			targetY: s.groundY + this.rand(0, depth),
 			dead: false
 		};
