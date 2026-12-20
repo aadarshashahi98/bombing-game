@@ -88,6 +88,12 @@
 			el.className = cls;
 		},
 		playerRect: function () { return { x: this.player.x, y: this.player.y, w: 32, h: 46 }; },
+		/* Only the lower legs collide with tree roots. */
+		playerLegRect: function (x, y) {
+			x = x === undefined ? this.player.x : x;
+			y = y === undefined ? this.player.y : y;
+			return { x: x + 6, y: y + 30, w: 20, h: 16 };
+		},
 		alienRect: function () { return { x: this.alien.x, y: this.alien.y, w: 86, h: 94 }; },
 		bombRect: function (b) { return { x: b.x - 12, y: b.y - 18, w: 24, h: 36 }; },
 		/* Swept rect covers the whole path the arrow travelled this frame. */
@@ -335,12 +341,11 @@
 				ny = this.clamp(p.y + (dy / len) * step, s.groundY, s.height - 46);
 
 				// Trees are solid: slide along them one axis at a time.
-				r = { x: nx, y: p.y, w: 32, h: 46 };
+				r = this.playerLegRect(nx, p.y);
 				for (j = 0; j < this.trees.length; j++) {
 					if (this.overlap(r, this.treeRect(this.trees[j]))) { nx = p.x; break; }
 				}
-				r.x = nx;
-				r.y = ny;
+				r = this.playerLegRect(nx, ny);
 				for (j = 0; j < this.trees.length; j++) {
 					if (this.overlap(r, this.treeRect(this.trees[j]))) { ny = p.y; break; }
 				}
